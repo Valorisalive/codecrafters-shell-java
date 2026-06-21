@@ -23,19 +23,18 @@ public class Main {
             if (input.trim().isEmpty()) {
                 continue;
             }
-            if (input.equals("exit 0")) {
-                break;
-            }
 
             try {
-                handleCommand(input);
+                if (handleCommand(input)) {
+                    break;
+                }
             } catch (Exception e) {
                 System.err.println("Error executing command: " + e.getMessage());
             }
         }
     }
 
-    private static void handleCommand(String input) throws Exception {
+    private static boolean handleCommand(String input) throws Exception {
         List<String> rawTokens = parseInput(input.trim());
         
         List<String> commandArgs = new ArrayList<>();
@@ -43,7 +42,7 @@ public class Main {
         String stderrFile = null;
         boolean appendStdout = false;
 
-        // Parse tokens to support >, 1>, >>, 1>>, and 2>
+        // Parse tokens for redirection configurations
         for (int i = 0; i < rawTokens.size(); i++) {
             String token = rawTokens.get(i);
 
@@ -55,7 +54,7 @@ public class Main {
             } else if (token.equals(">>") || token.equals("1>>")) {
                 if (i + 1 < rawTokens.size()) {
                     stdoutFile = rawTokens.get(++i);
-                    appendStdout = true; // Crucial for append mode
+                    appendStdout = true;
                 }
             } else if (token.equals("2>")) {
                 if (i + 1 < rawTokens.size()) {
@@ -66,7 +65,7 @@ public class Main {
             }
         }
 
-        if (commandArgs.isEmpty()) return;
+        if (commandArgs.isEmpty()) return false;
 
         String baseCommand = commandArgs.get(0);
         
@@ -82,7 +81,6 @@ public class Main {
             if (stdoutFile != null) {
                 File outFile = resolveFile(stdoutFile);
                 if (outFile.getParentFile() != null) outFile.getParentFile().mkdirs();
-                // FileOutputStream constructor handles 'appendStdout' boolean flag perfectly
                 outRedirectFile = new FileOutputStream(outFile, appendStdout);
                 outStream = new PrintStream(outRedirectFile);
             }
@@ -93,9 +91,11 @@ public class Main {
                 errStream = new PrintStream(errRedirectFile);
             }
 
-            // --- Command Execution Routing ---
+            // --- Structural Path Routing ---
             if (BUILTINS.contains(baseCommand)) {
-                if (baseCommand.equals("cd")) {
+                if (baseCommand.equals("exit")) {
+                    return true;
+                } else if (baseCommand.equals("cd")) {
                     handleCd(commandArgs, errStream);
                 } else if (baseCommand.equals("type")) {
                     handleType(commandArgs, outStream);
@@ -105,27 +105,50 @@ public class Main {
                     handlePwd(outStream);
                 }
             } else {
-                // External program process fork
-                ProcessBuilder pb = new ProcessBuilder(commandArgs);
-                pb.directory(resolveFile(".")); 
+                // --- Handle External Programs Safely ---
+                // ProcessBuilder execs using command().get(0) as BOTH the binary path to launch
+                // AND argv[0] seen by the child -- Java gives no native way to set these independently.
+                // To preserve the user-typed name as argv[0] (matching real shell behavior),
+                // we exec via the shell's "exec -a <argv0> <path> <args...>" form, which lets us
+                // override argv[0] explicitly while still launching the resolved binary.
+                String resolvedPath = findExecutableInPath(baseCommand);
 
-                if (stdoutFile != null) {
-                    File outFile = resolveFile(stdoutFile);
-                    if (appendStdout) pb.redirectOutput(ProcessBuilder.Redirect.appendTo(outFile));
-                    else pb.redirectOutput(ProcessBuilder.Redirect.to(outFile));
+                if (resolvedPath == null) {
+                    // Report "command not found" ourselves -- don't let bash's `exec` discover
+                    // and report the failure, since its error format differs from the shell's.
+                    errStream.println(baseCommand + ": command not found");
                 } else {
-                    pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
-                }
+                    List<String> shellCmd = new ArrayList<>();
+                    shellCmd.add("/bin/bash");
+                    shellCmd.add("-c");
+                    StringBuilder execLine = new StringBuilder("exec -a ");
+                    execLine.append(shellQuote(baseCommand)).append(" ").append(shellQuote(resolvedPath));
+                    for (int i = 1; i < commandArgs.size(); i++) {
+                        execLine.append(" ").append(shellQuote(commandArgs.get(i)));
+                    }
+                    shellCmd.add(execLine.toString());
 
-                if (stderrFile != null) {
-                    File errFile = resolveFile(stderrFile);
-                    pb.redirectError(ProcessBuilder.Redirect.to(errFile));
-                } else {
-                    pb.redirectError(ProcessBuilder.Redirect.INHERIT);
-                }
+                    ProcessBuilder pb = new ProcessBuilder(shellCmd);
+                    pb.directory(resolveFile("."));
 
-                Process process = pb.start();
-                process.waitFor();
+                    if (stdoutFile != null) {
+                        File outFile = resolveFile(stdoutFile);
+                        if (appendStdout) pb.redirectOutput(ProcessBuilder.Redirect.appendTo(outFile));
+                        else pb.redirectOutput(ProcessBuilder.Redirect.to(outFile));
+                    } else {
+                        pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+                    }
+
+                    if (stderrFile != null) {
+                        File errFile = resolveFile(stderrFile);
+                        pb.redirectError(ProcessBuilder.Redirect.to(errFile));
+                    } else {
+                        pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+                    }
+
+                    Process process = pb.start();
+                    process.waitFor();
+                }
             }
 
         } finally {
@@ -136,6 +159,8 @@ public class Main {
             if (outRedirectFile != null) outRedirectFile.close();
             if (errRedirectFile != null) errRedirectFile.close();
         }
+
+        return false;
     }
 
     private static void handleEcho(List<String> args, PrintStream out) {
@@ -160,18 +185,12 @@ public class Main {
             return;
         }
 
-        String pathEnv = System.getenv("PATH");
-        if (pathEnv != null) {
-            String[] paths = pathEnv.split(File.pathSeparator);
-            for (String path : paths) {
-                File file = new File(path, targetCommand);
-                if (file.exists() && file.isFile()) {
-                    out.println(targetCommand + " is " + file.getAbsolutePath());
-                    return;
-                }
-            }
+        String resolvedPath = findExecutableInPath(targetCommand);
+        if (resolvedPath != null) {
+            out.println(targetCommand + " is " + resolvedPath);
+        } else {
+            out.println(targetCommand + ": not found");
         }
-        out.println(targetCommand + ": not found");
     }
 
     private static void handleCd(List<String> args, PrintStream err) {
@@ -193,6 +212,32 @@ public class Main {
         } else {
             err.println("cd: " + targetPath + ": No such file or directory");
         }
+    }
+
+    /**
+     * Shared helper to check PATH directories sequentially for an existing, executable file binary.
+     */
+    private static String findExecutableInPath(String command) {
+        String pathEnv = System.getenv("PATH");
+        if (pathEnv != null) {
+            String[] paths = pathEnv.split(File.pathSeparator);
+            for (String path : paths) {
+                File file = new File(path, command);
+                // CRITICAL FIX: Ensure the binary target exists, is a file, AND has executable permissions
+                if (file.exists() && file.isFile() && file.canExecute()) {
+                    return file.getAbsolutePath();
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Safely single-quotes a string for use inside a `sh -c '...'` command line,
+     * so that spaces/special characters in args don't get re-split or expanded by the shell.
+     */
+    private static String shellQuote(String s) {
+        return "'" + s.replace("'", "'\\''") + "'";
     }
 
     private static File resolveFile(String path) {
