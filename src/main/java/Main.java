@@ -11,6 +11,22 @@ import java.util.List;
 public class Main {
     private static final List<String> BUILTINS = Arrays.asList("exit", "echo", "type", "cd", "pwd", "jobs");
 
+    /** Tracks a background job: its sequential job number, the OS process, and the command line. */
+    private static class Job {
+        final int jobNumber;
+        final Process process;
+        final String commandLine;
+
+        Job(int jobNumber, Process process, String commandLine) {
+            this.jobNumber = jobNumber;
+            this.process = process;
+            this.commandLine = commandLine;
+        }
+    }
+
+    private static final List<Job> BACKGROUND_JOBS = new ArrayList<>();
+    private static int nextJobNumber = 1;
+
     public static void main(String[] args) throws IOException {
         BufferedReader reader = new BufferedReader(new InputStreamReader(System.in));
 
@@ -36,7 +52,14 @@ public class Main {
 
     private static boolean handleCommand(String input) throws Exception {
         List<String> rawTokens = parseInput(input.trim());
-        
+
+        // Check for a trailing '&' token indicating the command should run in the background.
+        boolean runInBackground = false;
+        if (!rawTokens.isEmpty() && rawTokens.get(rawTokens.size() - 1).equals("&")) {
+            runInBackground = true;
+            rawTokens = new ArrayList<>(rawTokens.subList(0, rawTokens.size() - 1));
+        }
+
         List<String> commandArgs = new ArrayList<>();
         String stdoutFile = null;
         String stderrFile = null;
@@ -157,7 +180,15 @@ public class Main {
                     }
 
                     Process process = pb.start();
-                    process.waitFor();
+
+                    if (runInBackground) {
+                        int jobNumber = nextJobNumber++;
+                        String commandLine = String.join(" ", commandArgs);
+                        BACKGROUND_JOBS.add(new Job(jobNumber, process, commandLine));
+                        outStream.println("[" + jobNumber + "] " + process.pid());
+                    } else {
+                        process.waitFor();
+                    }
                 }
             }
 
