@@ -69,14 +69,22 @@ public class Main {
                 continue;
             }
 
-            // cd builtin (absolute paths)
+            // cd builtin (absolute + relative paths)
             if (command.equals("cd")) {
                 if (parts.length < 2) {
                     continue;
                 }
 
                 String target = parts[1];
-                File newDir = new File(target);
+                File newDir;
+
+                if (target.startsWith("/")) {
+                    // absolute path
+                    newDir = new File(target);
+                } else {
+                    // relative path
+                    newDir = new File(currentDirectory, target);
+                }
 
                 if (newDir.exists() && newDir.isDirectory()) {
                     currentDirectory = newDir.getCanonicalFile();
