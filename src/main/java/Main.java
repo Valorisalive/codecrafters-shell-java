@@ -11,16 +11,21 @@ public class Main {
             System.out.print("$ ");
             System.out.flush();
 
-            String command = reader.readLine();
-            if (command == null) {
+            String input = reader.readLine();
+            if (input == null) {
                 break;
             }
 
-            if (command.equals("exit")) {
+            if (input.equals("exit")) {
                 break;
             }
 
-            System.out.println(command + ": command not found");
+            if (input.startsWith("echo ")) {
+                System.out.println(input.substring(5));
+                continue;
+            }
+
+            System.out.println(input + ": command not found");
         }
     }
 }
