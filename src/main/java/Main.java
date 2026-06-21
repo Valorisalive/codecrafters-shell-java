@@ -27,6 +27,37 @@ public class Main {
         return null;
     }
 
+    private static List<String> parseCommand(String input) {
+        List<String> args = new ArrayList<>();
+        StringBuilder current = new StringBuilder();
+
+        boolean inSingleQuotes = false;
+
+        for (int i = 0; i < input.length(); i++) {
+            char ch = input.charAt(i);
+
+            if (ch == '\'') {
+                inSingleQuotes = !inSingleQuotes;
+                continue;
+            }
+
+            if (!inSingleQuotes && Character.isWhitespace(ch)) {
+                if (current.length() > 0) {
+                    args.add(current.toString());
+                    current.setLength(0);
+                }
+            } else {
+                current.append(ch);
+            }
+        }
+
+        if (current.length() > 0) {
+            args.add(current.toString());
+        }
+
+        return args;
+    }
+
     public static void main(String[] args) throws Exception {
         BufferedReader reader =
                 new BufferedReader(new InputStreamReader(System.in));
@@ -45,8 +76,13 @@ public class Main {
                 continue;
             }
 
-            String[] parts = input.trim().split("\\s+");
-            String command = parts[0];
+            List<String> parts = parseCommand(input);
+
+            if (parts.isEmpty()) {
+                continue;
+            }
+
+            String command = parts.get(0);
 
             // exit builtin
             if (command.equals("exit")) {
@@ -55,10 +91,11 @@ public class Main {
 
             // echo builtin
             if (command.equals("echo")) {
-                if (parts.length == 1) {
+                if (parts.size() == 1) {
                     System.out.println();
                 } else {
-                    System.out.println(input.substring(input.indexOf("echo") + 5));
+                    System.out.println(
+                            String.join(" ", parts.subList(1, parts.size())));
                 }
                 continue;
             }
@@ -71,16 +108,15 @@ public class Main {
 
             // cd builtin
             if (command.equals("cd")) {
-                if (parts.length < 2) {
+                if (parts.size() < 2) {
                     continue;
                 }
 
-                String target = parts[1];
+                String target = parts.get(1);
                 File newDir;
 
                 if (target.equals("~")) {
-                    String home = System.getenv("HOME");
-                    newDir = new File(home);
+                    newDir = new File(System.getenv("HOME"));
                 } else if (target.startsWith("/")) {
                     newDir = new File(target);
                 } else {
@@ -99,11 +135,11 @@ public class Main {
 
             // type builtin
             if (command.equals("type")) {
-                if (parts.length < 2) {
+                if (parts.size() < 2) {
                     continue;
                 }
 
-                String target = parts[1];
+                String target = parts.get(1);
 
                 if (BUILTINS.contains(target)) {
                     System.out.println(target + " is a shell builtin");
