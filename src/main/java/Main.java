@@ -37,8 +37,44 @@ public class Main {
         for (int i = 0; i < input.length(); i++) {
             char ch = input.charAt(i);
 
-            // Backslash escaping only outside quotes
-            if (ch == '\\' && !inSingleQuotes && !inDoubleQuotes) {
+            // Single quotes: everything literal except closing '
+            if (inSingleQuotes) {
+                if (ch == '\'') {
+                    inSingleQuotes = false;
+                } else {
+                    current.append(ch);
+                }
+                continue;
+            }
+
+            // Double quotes
+            if (inDoubleQuotes) {
+                if (ch == '"') {
+                    inDoubleQuotes = false;
+                    continue;
+                }
+
+                if (ch == '\\' && i + 1 < input.length()) {
+                    char next = input.charAt(i + 1);
+
+                    // Only these are escaped inside double quotes
+                    if (next == '"' || next == '\\') {
+                        current.append(next);
+                        i++;
+                        continue;
+                    }
+
+                    // All other backslashes are literal
+                    current.append('\\');
+                    continue;
+                }
+
+                current.append(ch);
+                continue;
+            }
+
+            // Outside quotes
+            if (ch == '\\') {
                 if (i + 1 < input.length()) {
                     current.append(input.charAt(i + 1));
                     i++;
@@ -46,20 +82,17 @@ public class Main {
                 continue;
             }
 
-            // Single quotes
-            if (ch == '\'' && !inDoubleQuotes) {
-                inSingleQuotes = !inSingleQuotes;
+            if (ch == '\'') {
+                inSingleQuotes = true;
                 continue;
             }
 
-            // Double quotes
-            if (ch == '"' && !inSingleQuotes) {
-                inDoubleQuotes = !inDoubleQuotes;
+            if (ch == '"') {
+                inDoubleQuotes = true;
                 continue;
             }
 
-            // Argument separator
-            if (!inSingleQuotes && !inDoubleQuotes && Character.isWhitespace(ch)) {
+            if (Character.isWhitespace(ch)) {
                 if (current.length() > 0) {
                     args.add(current.toString());
                     current.setLength(0);
@@ -105,29 +138,25 @@ public class Main {
 
             String command = parts.get(0);
 
-            // exit
             if (command.equals("exit")) {
                 break;
             }
 
-            // echo
             if (command.equals("echo")) {
-                if (parts.size() == 1) {
-                    System.out.println();
-                } else {
+                if (parts.size() > 1) {
                     System.out.println(
                             String.join(" ", parts.subList(1, parts.size())));
+                } else {
+                    System.out.println();
                 }
                 continue;
             }
 
-            // pwd
             if (command.equals("pwd")) {
                 System.out.println(currentDirectory.getCanonicalPath());
                 continue;
             }
 
-            // cd
             if (command.equals("cd")) {
                 if (parts.size() < 2) {
                     continue;
@@ -137,8 +166,7 @@ public class Main {
                 File newDir;
 
                 if (target.equals("~")) {
-                    String home = System.getenv("HOME");
-                    newDir = new File(home);
+                    newDir = new File(System.getenv("HOME"));
                 } else if (target.startsWith("/")) {
                     newDir = new File(target);
                 } else {
@@ -155,7 +183,6 @@ public class Main {
                 continue;
             }
 
-            // type
             if (command.equals("type")) {
                 if (parts.size() < 2) {
                     continue;
@@ -178,7 +205,6 @@ public class Main {
                 continue;
             }
 
-            // external commands
             String executable = findExecutable(command);
 
             if (executable != null) {
