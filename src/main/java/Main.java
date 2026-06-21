@@ -25,7 +25,6 @@ public class Main {
     }
 
     private static final List<Job> BACKGROUND_JOBS = new ArrayList<>();
-    private static int nextJobNumber = 1;
 
     public static void main(String[] args) throws IOException {
         BufferedReader reader = new BufferedReader(new InputStreamReader(System.in));
@@ -183,7 +182,7 @@ public class Main {
                     Process process = pb.start();
 
                     if (runInBackground) {
-                        int jobNumber = nextJobNumber++;
+                        int jobNumber = nextJobNumber();
                         String commandLine = String.join(" ", commandArgs) + " &";
                         BACKGROUND_JOBS.add(new Job(jobNumber, process, commandLine));
                         outStream.println("[" + jobNumber + "] " + process.pid());
@@ -261,6 +260,20 @@ public class Main {
         }
 
         BACKGROUND_JOBS.removeAll(finishedJobs);
+    }
+
+    /**
+     * Computes the job number to assign to a newly started background job:
+     * one more than the highest job number currently in the table, or 1 if
+     * the table is empty. This allows numbers to be recycled once jobs finish
+     * and are reaped, rather than growing indefinitely.
+     */
+    private static int nextJobNumber() {
+        int maxJobNumber = 0;
+        for (Job job : BACKGROUND_JOBS) {
+            if (job.jobNumber > maxJobNumber) maxJobNumber = job.jobNumber;
+        }
+        return maxJobNumber + 1;
     }
 
     /**
