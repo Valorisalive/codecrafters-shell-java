@@ -32,16 +32,22 @@ public class Main {
         StringBuilder current = new StringBuilder();
 
         boolean inSingleQuotes = false;
+        boolean inDoubleQuotes = false;
 
         for (int i = 0; i < input.length(); i++) {
             char ch = input.charAt(i);
 
-            if (ch == '\'') {
+            if (ch == '\'' && !inDoubleQuotes) {
                 inSingleQuotes = !inSingleQuotes;
                 continue;
             }
 
-            if (!inSingleQuotes && Character.isWhitespace(ch)) {
+            if (ch == '"' && !inSingleQuotes) {
+                inDoubleQuotes = !inDoubleQuotes;
+                continue;
+            }
+
+            if (!inSingleQuotes && !inDoubleQuotes && Character.isWhitespace(ch)) {
                 if (current.length() > 0) {
                     args.add(current.toString());
                     current.setLength(0);
@@ -160,7 +166,11 @@ public class Main {
             String executable = findExecutable(command);
 
             if (executable != null) {
-                Process process = new ProcessBuilder(parts)
+                List<String> processArgs = new ArrayList<>();
+                processArgs.add(executable);
+                processArgs.addAll(parts.subList(1, parts.size()));
+
+                Process process = new ProcessBuilder(processArgs)
                         .directory(currentDirectory)
                         .inheritIO()
                         .start();
