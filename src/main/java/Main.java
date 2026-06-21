@@ -218,21 +218,36 @@ public class Main {
     }
 
     /**
-     * Lists currently running background jobs in the format:
+     * Lists currently running background jobs, ordered by job number, in the format:
      *   [N]+  Running                 command &
-     * Status is padded to 24 characters total. The '+' marker denotes the most
-     * recently started job (the last one in BACKGROUND_JOBS, since job numbers
-     * are assigned sequentially).
+     * Status is padded to 24 characters total.
+     * Marker rules:
+     *   '+' - the most recently started job still running (the "current" job)
+     *   '-' - the second most recently started job still running (the "previous" job)
+     *   ' ' - all other jobs
      */
     private static void handleJobs(PrintStream out) {
-        int lastJobIndex = BACKGROUND_JOBS.size() - 1;
-        for (int i = 0; i < BACKGROUND_JOBS.size(); i++) {
-            Job job = BACKGROUND_JOBS.get(i);
-            if (!job.process.isAlive()) continue; // only list jobs still running this stage
+        List<Job> aliveJobs = new ArrayList<>();
+        for (Job job : BACKGROUND_JOBS) {
+            if (job.process.isAlive()) aliveJobs.add(job);
+        }
 
-            String marker = (i == lastJobIndex) ? "+" : "-";
-            String status = "Running";
-            String paddedStatus = String.format("%-24s", status);
+        int currentIndex = aliveJobs.size() - 1;      // most recently started alive job
+        int previousIndex = aliveJobs.size() - 2;      // second most recently started alive job
+
+        for (int i = 0; i < aliveJobs.size(); i++) {
+            Job job = aliveJobs.get(i);
+
+            String marker;
+            if (i == currentIndex) {
+                marker = "+";
+            } else if (i == previousIndex) {
+                marker = "-";
+            } else {
+                marker = " ";
+            }
+
+            String paddedStatus = String.format("%-24s", "Running");
             out.println("[" + job.jobNumber + "]" + marker + "  " + paddedStatus + job.commandLine);
         }
     }
