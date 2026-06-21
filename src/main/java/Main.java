@@ -69,7 +69,7 @@ public class Main {
                 continue;
             }
 
-            // cd builtin (absolute + relative paths)
+            // cd builtin
             if (command.equals("cd")) {
                 if (parts.length < 2) {
                     continue;
@@ -78,11 +78,12 @@ public class Main {
                 String target = parts[1];
                 File newDir;
 
-                if (target.startsWith("/")) {
-                    // absolute path
+                if (target.equals("~")) {
+                    String home = System.getenv("HOME");
+                    newDir = new File(home);
+                } else if (target.startsWith("/")) {
                     newDir = new File(target);
                 } else {
-                    // relative path
                     newDir = new File(currentDirectory, target);
                 }
 
