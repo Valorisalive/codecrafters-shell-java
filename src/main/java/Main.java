@@ -183,7 +183,7 @@ public class Main {
 
                     if (runInBackground) {
                         int jobNumber = nextJobNumber++;
-                        String commandLine = String.join(" ", commandArgs);
+                        String commandLine = String.join(" ", commandArgs) + " &";
                         BACKGROUND_JOBS.add(new Job(jobNumber, process, commandLine));
                         outStream.println("[" + jobNumber + "] " + process.pid());
                     } else {
@@ -218,11 +218,23 @@ public class Main {
     }
 
     /**
-     * Empty implementation for now -- lists no background jobs.
-     * Background job tracking (job numbers, PIDs, Running/Done status) is added in a later stage.
+     * Lists currently running background jobs in the format:
+     *   [N]+  Running                 command &
+     * Status is padded to 24 characters total. The '+' marker denotes the most
+     * recently started job (the last one in BACKGROUND_JOBS, since job numbers
+     * are assigned sequentially).
      */
     private static void handleJobs(PrintStream out) {
-        // intentionally no-op
+        int lastJobIndex = BACKGROUND_JOBS.size() - 1;
+        for (int i = 0; i < BACKGROUND_JOBS.size(); i++) {
+            Job job = BACKGROUND_JOBS.get(i);
+            if (!job.process.isAlive()) continue; // only list jobs still running this stage
+
+            String marker = (i == lastJobIndex) ? "+" : "-";
+            String status = "Running";
+            String paddedStatus = String.format("%-24s", status);
+            out.println("[" + job.jobNumber + "]" + marker + "  " + paddedStatus + job.commandLine);
+        }
     }
 
     private static void handleType(List<String> args, PrintStream out) {
