@@ -133,17 +133,20 @@ public class Main {
 
             String stdoutFile = null;
             String stderrFile = null;
+            boolean appendStdout = false;
 
             List<String> commandParts = new ArrayList<>();
 
             for (int i = 0; i < parts.size(); i++) {
                 String token = parts.get(i);
 
-                if ((token.equals(">") || token.equals("1>"))
-                        && i + 1 < parts.size()) {
+                if ((token.equals(">") || token.equals("1>")) && i + 1 < parts.size()) {
                     stdoutFile = parts.get(++i);
-                } else if (token.equals("2>")
-                        && i + 1 < parts.size()) {
+                    appendStdout = false;
+                } else if ((token.equals(">>") || token.equals("1>>")) && i + 1 < parts.size()) {
+                    stdoutFile = parts.get(++i);
+                    appendStdout = true;
+                } else if (token.equals("2>") && i + 1 < parts.size()) {
                     stderrFile = parts.get(++i);
                 } else {
                     commandParts.add(token);
@@ -169,15 +172,11 @@ public class Main {
 
                 if (stdoutFile != null) {
                     try (PrintWriter writer =
-                                 new PrintWriter(new FileWriter(stdoutFile))) {
+                                 new PrintWriter(new FileWriter(stdoutFile, appendStdout))) {
                         writer.println(output);
                     }
                 } else {
                     System.out.println(output);
-                }
-
-                if (stderrFile != null) {
-                    new File(stderrFile).createNewFile();
                 }
 
                 continue;
@@ -188,15 +187,11 @@ public class Main {
 
                 if (stdoutFile != null) {
                     try (PrintWriter writer =
-                                 new PrintWriter(new FileWriter(stdoutFile))) {
+                                 new PrintWriter(new FileWriter(stdoutFile, appendStdout))) {
                         writer.println(output);
                     }
                 } else {
                     System.out.println(output);
-                }
-
-                if (stderrFile != null) {
-                    new File(stderrFile).createNewFile();
                 }
 
                 continue;
@@ -259,15 +254,11 @@ public class Main {
 
                 if (stdoutFile != null) {
                     try (PrintWriter writer =
-                                 new PrintWriter(new FileWriter(stdoutFile))) {
+                                 new PrintWriter(new FileWriter(stdoutFile, appendStdout))) {
                         writer.println(output);
                     }
                 } else {
                     System.out.println(output);
-                }
-
-                if (stderrFile != null) {
-                    new File(stderrFile).createNewFile();
                 }
 
                 continue;
@@ -284,7 +275,11 @@ public class Main {
                 pb.directory(currentDirectory);
 
                 if (stdoutFile != null) {
-                    pb.redirectOutput(new File(stdoutFile));
+                    if (appendStdout) {
+                        pb.redirectOutput(ProcessBuilder.Redirect.appendTo(new File(stdoutFile)));
+                    } else {
+                        pb.redirectOutput(new File(stdoutFile));
+                    }
                 } else {
                     pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
                 }
@@ -297,6 +292,7 @@ public class Main {
 
                 Process process = pb.start();
                 process.waitFor();
+
             } else {
                 String error = command + ": command not found";
 
