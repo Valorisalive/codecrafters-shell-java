@@ -1,9 +1,31 @@
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.io.File;
 import java.util.Set;
 
 public class Main {
+
+    private static String findExecutable(String command) {
+        String pathEnv = System.getenv("PATH");
+
+        if (pathEnv == null) {
+            return null;
+        }
+
+        String[] directories = pathEnv.split(":");
+
+        for (String dir : directories) {
+            File file = new File(dir, command);
+
+            if (file.exists() && file.isFile() && file.canExecute()) {
+                return file.getAbsolutePath();
+            }
+        }
+
+        return null;
+    }
+
     public static void main(String[] args) throws IOException {
         BufferedReader reader =
                 new BufferedReader(new InputStreamReader(System.in));
@@ -34,7 +56,13 @@ public class Main {
                 if (builtins.contains(command)) {
                     System.out.println(command + " is a shell builtin");
                 } else {
-                    System.out.println(command + ": not found");
+                    String executablePath = findExecutable(command);
+
+                    if (executablePath != null) {
+                        System.out.println(command + " is " + executablePath);
+                    } else {
+                        System.out.println(command + ": not found");
+                    }
                 }
                 continue;
             }
@@ -42,4 +70,5 @@ public class Main {
             System.out.println(input + ": command not found");
         }
     }
+}
 }
