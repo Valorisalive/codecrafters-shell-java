@@ -218,25 +218,26 @@ public class Main {
     }
 
     /**
-     * Lists currently running background jobs, ordered by job number, in the format:
+     * Lists background jobs, ordered by job number, in the format:
      *   [N]+  Running                 command &
-     * Status is padded to 24 characters total.
-     * Marker rules:
-     *   '+' - the most recently started job still running (the "current" job)
-     *   '-' - the second most recently started job still running (the "previous" job)
+     *   [N]+  Done                    command
+     * Status is padded to 24 characters total. "Done" jobs omit the trailing '&'.
+     * Marker rules (computed across all jobs being displayed this call):
+     *   '+' - the most recently started job (the "current" job)
+     *   '-' - the second most recently started job (the "previous" job)
      *   ' ' - all other jobs
+     * After being displayed once as "Done", a job is removed from the table so
+     * it won't appear in subsequent `jobs` calls (this also reaps the process).
      */
     private static void handleJobs(PrintStream out) {
-        List<Job> aliveJobs = new ArrayList<>();
-        for (Job job : BACKGROUND_JOBS) {
-            if (job.process.isAlive()) aliveJobs.add(job);
-        }
+        int currentIndex = BACKGROUND_JOBS.size() - 1;   // most recently started job
+        int previousIndex = BACKGROUND_JOBS.size() - 2;  // second most recently started job
 
-        int currentIndex = aliveJobs.size() - 1;      // most recently started alive job
-        int previousIndex = aliveJobs.size() - 2;      // second most recently started alive job
+        List<Job> finishedJobs = new ArrayList<>();
 
-        for (int i = 0; i < aliveJobs.size(); i++) {
-            Job job = aliveJobs.get(i);
+        for (int i = 0; i < BACKGROUND_JOBS.size(); i++) {
+            Job job = BACKGROUND_JOBS.get(i);
+            boolean isRunning = job.process.isAlive();
 
             String marker;
             if (i == currentIndex) {
@@ -247,9 +248,22 @@ public class Main {
                 marker = " ";
             }
 
-            String paddedStatus = String.format("%-24s", "Running");
-            out.println("[" + job.jobNumber + "]" + marker + "  " + paddedStatus + job.commandLine);
+            String status = isRunning ? "Running" : "Done";
+            String paddedStatus = String.format("%-24s", status);
+
+            // "Done" entries omit the trailing " &" that "Running" entries include.
+            String displayCommand = isRunning
+                ? job.commandLine
+                : job.commandLine.endsWith(" &")
+                    ? job.commandLine.substring(0, job.commandLine.length() - 2)
+                    : job.commandLine;
+
+            out.println("[" + job.jobNumber + "]" + marker + "  " + paddedStatus + displayCommand);
+
+            if (!isRunning) finishedJobs.add(job);
         }
+
+        BACKGROUND_JOBS.removeAll(finishedJobs);
     }
 
     private static void handleType(List<String> args, PrintStream out) {
