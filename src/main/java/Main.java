@@ -4,7 +4,10 @@ import java.util.*;
 public class Main {
 
     private static final Set<String> BUILTINS =
-            Set.of("echo", "exit", "type", "pwd");
+            Set.of("echo", "exit", "type", "pwd", "cd");
+
+    private static File currentDirectory =
+            new File(System.getProperty("user.dir"));
 
     private static String findExecutable(String command) {
         String path = System.getenv("PATH");
@@ -62,7 +65,26 @@ public class Main {
 
             // pwd builtin
             if (command.equals("pwd")) {
-                System.out.println(System.getProperty("user.dir"));
+                System.out.println(currentDirectory.getCanonicalPath());
+                continue;
+            }
+
+            // cd builtin (absolute paths)
+            if (command.equals("cd")) {
+                if (parts.length < 2) {
+                    continue;
+                }
+
+                String target = parts[1];
+                File newDir = new File(target);
+
+                if (newDir.exists() && newDir.isDirectory()) {
+                    currentDirectory = newDir.getCanonicalFile();
+                } else {
+                    System.out.println(
+                            "cd: " + target + ": No such file or directory");
+                }
+
                 continue;
             }
 
@@ -85,14 +107,16 @@ public class Main {
                         System.out.println(target + ": not found");
                     }
                 }
+
                 continue;
             }
 
-            // external command
+            // external commands
             String executable = findExecutable(command);
 
             if (executable != null) {
                 Process process = new ProcessBuilder(parts)
+                        .directory(currentDirectory)
                         .inheritIO()
                         .start();
 
