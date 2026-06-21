@@ -9,7 +9,7 @@ import java.util.Arrays;
 import java.util.List;
 
 public class Main {
-    private static final List<String> BUILTINS = Arrays.asList("exit", "echo", "type", "cd", "pwd");
+    private static final List<String> BUILTINS = Arrays.asList("exit", "echo", "type", "cd", "pwd", "jobs");
 
     public static void main(String[] args) throws IOException {
         BufferedReader reader = new BufferedReader(new InputStreamReader(System.in));
@@ -110,6 +110,8 @@ public class Main {
                     handleEcho(commandArgs, outStream);
                 } else if (baseCommand.equals("pwd")) {
                     handlePwd(outStream);
+                } else if (baseCommand.equals("jobs")) {
+                    handleJobs(outStream);
                 }
             } else {
                 // --- Handle External Programs Safely ---
@@ -182,6 +184,14 @@ public class Main {
 
     private static void handlePwd(PrintStream out) {
         out.println(System.getProperty("user.dir"));
+    }
+
+    /**
+     * Empty implementation for now -- lists no background jobs.
+     * Background job tracking (job numbers, PIDs, Running/Done status) is added in a later stage.
+     */
+    private static void handleJobs(PrintStream out) {
+        // intentionally no-op
     }
 
     private static void handleType(List<String> args, PrintStream out) {
