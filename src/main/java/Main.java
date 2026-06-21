@@ -13,7 +13,11 @@ public class Main {
 
             String command = reader.readLine();
             if (command == null) {
-                break; // EOF
+                break;
+            }
+
+            if (command.equals("exit")) {
+                break;
             }
 
             System.out.println(command + ": command not found");
