@@ -8,6 +8,7 @@ public class Main {
 
     private static String findExecutable(String command) {
         String path = System.getenv("PATH");
+
         if (path == null) {
             return null;
         }
@@ -32,17 +33,16 @@ public class Main {
             System.out.flush();
 
             String input = reader.readLine();
+
             if (input == null) {
                 break;
             }
 
-            input = input.trim();
-
-            if (input.isEmpty()) {
+            if (input.trim().isEmpty()) {
                 continue;
             }
 
-            String[] parts = input.split("\\s+");
+            String[] parts = input.trim().split("\\s+");
             String command = parts[0];
 
             // exit builtin
@@ -52,10 +52,10 @@ public class Main {
 
             // echo builtin
             if (command.equals("echo")) {
-                if (parts.length > 1) {
-                    System.out.println(input.substring(5));
-                } else {
+                if (parts.length == 1) {
                     System.out.println();
+                } else {
+                    System.out.println(input.substring(input.indexOf("echo") + 5));
                 }
                 continue;
             }
@@ -86,14 +86,7 @@ public class Main {
             String executable = findExecutable(command);
 
             if (executable != null) {
-                List<String> cmd = new ArrayList<>();
-                cmd.add(executable);
-
-                for (int i = 1; i < parts.length; i++) {
-                    cmd.add(parts[i]);
-                }
-
-                Process process = new ProcessBuilder(cmd)
+                Process process = new ProcessBuilder(parts)
                         .inheritIO()
                         .start();
 
