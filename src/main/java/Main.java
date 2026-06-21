@@ -4,7 +4,7 @@ import java.util.*;
 public class Main {
 
     private static final Set<String> BUILTINS =
-            Set.of("echo", "exit", "type");
+            Set.of("echo", "exit", "type", "pwd");
 
     private static String findExecutable(String command) {
         String path = System.getenv("PATH");
@@ -57,6 +57,12 @@ public class Main {
                 } else {
                     System.out.println(input.substring(input.indexOf("echo") + 5));
                 }
+                continue;
+            }
+
+            // pwd builtin
+            if (command.equals("pwd")) {
+                System.out.println(System.getProperty("user.dir"));
                 continue;
             }
 
