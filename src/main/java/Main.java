@@ -1,7 +1,7 @@
 import java.io.BufferedReader;
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStreamReader;
-import java.io.File;
 import java.util.Set;
 
 public class Main {
@@ -26,7 +26,7 @@ public class Main {
         return null;
     }
 
-    public static void main(String[] args) throws IOException {
+    public static void main(String[] args) throws IOException, InterruptedException {
         BufferedReader reader =
                 new BufferedReader(new InputStreamReader(System.in));
 
@@ -41,33 +41,64 @@ public class Main {
                 break;
             }
 
-            if (input.equals("exit")) {
-                break;
-            }
-
-            if (input.startsWith("echo ")) {
-                System.out.println(input.substring(5));
+            if (input.isEmpty()) {
                 continue;
             }
 
-            if (input.startsWith("type ")) {
-                String command = input.substring(5);
+            String[] parts = input.split(" ");
+            String command = parts[0];
 
-                if (builtins.contains(command)) {
-                    System.out.println(command + " is a shell builtin");
+            // exit builtin
+            if (command.equals("exit")) {
+                break;
+            }
+
+            // echo builtin
+            if (command.equals("echo")) {
+                if (parts.length > 1) {
+                    System.out.println(input.substring(5));
                 } else {
-                    String executablePath = findExecutable(command);
+                    System.out.println();
+                }
+                continue;
+            }
+
+            // type builtin
+            if (command.equals("type")) {
+                if (parts.length < 2) {
+                    continue;
+                }
+
+                String target = parts[1];
+
+                if (builtins.contains(target)) {
+                    System.out.println(target + " is a shell builtin");
+                } else {
+                    String executablePath = findExecutable(target);
 
                     if (executablePath != null) {
-                        System.out.println(command + " is " + executablePath);
+                        System.out.println(target + " is " + executablePath);
                     } else {
-                        System.out.println(command + ": not found");
+                        System.out.println(target + ": not found");
                     }
                 }
                 continue;
             }
 
-            System.out.println(input + ": command not found");
+            // External executable
+            String executablePath = findExecutable(command);
+
+            if (executablePath != null) {
+                parts[0] = executablePath;
+
+                ProcessBuilder pb = new ProcessBuilder(parts);
+                pb.inheritIO();
+
+                Process process = pb.start();
+                process.waitFor();
+            } else {
+                System.out.println(command + ": command not found");
+            }
         }
     }
 }
