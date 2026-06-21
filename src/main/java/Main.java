@@ -131,17 +131,26 @@ public class Main {
                 continue;
             }
 
-            String redirectFile = null;
+            String stdoutFile = null;
+            String stderrFile = null;
 
-            for (int i = 0; i < parts.size() - 1; i++) {
+            List<String> commandParts = new ArrayList<>();
+
+            for (int i = 0; i < parts.size(); i++) {
                 String token = parts.get(i);
 
-                if (token.equals(">") || token.equals("1>")) {
-                    redirectFile = parts.get(i + 1);
-                    parts = new ArrayList<>(parts.subList(0, i));
-                    break;
+                if ((token.equals(">") || token.equals("1>"))
+                        && i + 1 < parts.size()) {
+                    stdoutFile = parts.get(++i);
+                } else if (token.equals("2>")
+                        && i + 1 < parts.size()) {
+                    stderrFile = parts.get(++i);
+                } else {
+                    commandParts.add(token);
                 }
             }
+
+            parts = commandParts;
 
             if (parts.isEmpty()) {
                 continue;
@@ -154,19 +163,21 @@ public class Main {
             }
 
             if (command.equals("echo")) {
-                String output = "";
+                String output = parts.size() > 1
+                        ? String.join(" ", parts.subList(1, parts.size()))
+                        : "";
 
-                if (parts.size() > 1) {
-                    output = String.join(" ", parts.subList(1, parts.size()));
-                }
-
-                if (redirectFile != null) {
-                    try (PrintWriter writer = new PrintWriter(
-                            new FileWriter(redirectFile, false))) {
+                if (stdoutFile != null) {
+                    try (PrintWriter writer =
+                                 new PrintWriter(new FileWriter(stdoutFile))) {
                         writer.println(output);
                     }
                 } else {
                     System.out.println(output);
+                }
+
+                if (stderrFile != null) {
+                    new File(stderrFile).createNewFile();
                 }
 
                 continue;
@@ -175,13 +186,17 @@ public class Main {
             if (command.equals("pwd")) {
                 String output = currentDirectory.getCanonicalPath();
 
-                if (redirectFile != null) {
-                    try (PrintWriter writer = new PrintWriter(
-                            new FileWriter(redirectFile, false))) {
+                if (stdoutFile != null) {
+                    try (PrintWriter writer =
+                                 new PrintWriter(new FileWriter(stdoutFile))) {
                         writer.println(output);
                     }
                 } else {
                     System.out.println(output);
+                }
+
+                if (stderrFile != null) {
+                    new File(stderrFile).createNewFile();
                 }
 
                 continue;
@@ -206,8 +221,17 @@ public class Main {
                 if (newDir.exists() && newDir.isDirectory()) {
                     currentDirectory = newDir.getCanonicalFile();
                 } else {
-                    System.out.println(
-                            "cd: " + target + ": No such file or directory");
+                    String error =
+                            "cd: " + target + ": No such file or directory";
+
+                    if (stderrFile != null) {
+                        try (PrintWriter writer =
+                                     new PrintWriter(new FileWriter(stderrFile))) {
+                            writer.println(error);
+                        }
+                    } else {
+                        System.out.println(error);
+                    }
                 }
 
                 continue;
@@ -233,13 +257,17 @@ public class Main {
                     }
                 }
 
-                if (redirectFile != null) {
-                    try (PrintWriter writer = new PrintWriter(
-                            new FileWriter(redirectFile, false))) {
+                if (stdoutFile != null) {
+                    try (PrintWriter writer =
+                                 new PrintWriter(new FileWriter(stdoutFile))) {
                         writer.println(output);
                     }
                 } else {
                     System.out.println(output);
+                }
+
+                if (stderrFile != null) {
+                    new File(stderrFile).createNewFile();
                 }
 
                 continue;
@@ -254,18 +282,32 @@ public class Main {
 
                 ProcessBuilder pb = new ProcessBuilder(processArgs);
                 pb.directory(currentDirectory);
-                pb.redirectError(ProcessBuilder.Redirect.INHERIT);
 
-                if (redirectFile != null) {
-                    pb.redirectOutput(new File(redirectFile));
+                if (stdoutFile != null) {
+                    pb.redirectOutput(new File(stdoutFile));
                 } else {
-                    pb.inheritIO();
+                    pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+                }
+
+                if (stderrFile != null) {
+                    pb.redirectError(new File(stderrFile));
+                } else {
+                    pb.redirectError(ProcessBuilder.Redirect.INHERIT);
                 }
 
                 Process process = pb.start();
                 process.waitFor();
             } else {
-                System.out.println(command + ": command not found");
+                String error = command + ": command not found";
+
+                if (stderrFile != null) {
+                    try (PrintWriter writer =
+                                 new PrintWriter(new FileWriter(stderrFile))) {
+                        writer.println(error);
+                    }
+                } else {
+                    System.out.println(error);
+                }
             }
         }
     }
