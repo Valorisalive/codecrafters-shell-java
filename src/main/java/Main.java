@@ -163,22 +163,18 @@ public class Main {
             }
 
             // external commands
-            String executable = findExecutable(command);
+String executable = findExecutable(command);
 
-            if (executable != null) {
-                List<String> processArgs = new ArrayList<>();
-                processArgs.add(executable);
-                processArgs.addAll(parts.subList(1, parts.size()));
+if (executable != null) {
+    Process process = new ProcessBuilder(parts)
+            .directory(currentDirectory)
+            .inheritIO()
+            .start();
 
-                Process process = new ProcessBuilder(processArgs)
-                        .directory(currentDirectory)
-                        .inheritIO()
-                        .start();
-
-                process.waitFor();
-            } else {
-                System.out.println(command + ": command not found");
-            }
+    process.waitFor();
+} else {
+    System.out.println(command + ": command not found");
+}
         }
     }
 }
