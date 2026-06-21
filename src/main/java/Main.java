@@ -31,6 +31,7 @@ public class Main {
         BufferedReader reader = new BufferedReader(new InputStreamReader(System.in));
 
         while (true) {
+            reapFinishedJobs(System.out);
             System.out.print("$ ");
             String input = reader.readLine();
             if (input == null) {
@@ -222,48 +223,76 @@ public class Main {
      *   [N]+  Running                 command &
      *   [N]+  Done                    command
      * Status is padded to 24 characters total. "Done" jobs omit the trailing '&'.
-     * Marker rules (computed across all jobs being displayed this call):
-     *   '+' - the most recently started job (the "current" job)
-     *   '-' - the second most recently started job (the "previous" job)
-     *   ' ' - all other jobs
-     * After being displayed once as "Done", a job is removed from the table so
-     * it won't appear in subsequent `jobs` calls (this also reaps the process).
+     * Any job found to have exited is displayed as "Done" and then removed from
+     * the table (reaped), so it won't appear in subsequent calls.
      */
     private static void handleJobs(PrintStream out) {
-        int currentIndex = BACKGROUND_JOBS.size() - 1;   // most recently started job
-        int previousIndex = BACKGROUND_JOBS.size() - 2;  // second most recently started job
-
         List<Job> finishedJobs = new ArrayList<>();
+        List<String> markers = computeMarkers(BACKGROUND_JOBS);
 
         for (int i = 0; i < BACKGROUND_JOBS.size(); i++) {
             Job job = BACKGROUND_JOBS.get(i);
             boolean isRunning = job.process.isAlive();
-
-            String marker;
-            if (i == currentIndex) {
-                marker = "+";
-            } else if (i == previousIndex) {
-                marker = "-";
-            } else {
-                marker = " ";
-            }
-
-            String status = isRunning ? "Running" : "Done";
-            String paddedStatus = String.format("%-24s", status);
-
-            // "Done" entries omit the trailing " &" that "Running" entries include.
-            String displayCommand = isRunning
-                ? job.commandLine
-                : job.commandLine.endsWith(" &")
-                    ? job.commandLine.substring(0, job.commandLine.length() - 2)
-                    : job.commandLine;
-
-            out.println("[" + job.jobNumber + "]" + marker + "  " + paddedStatus + displayCommand);
-
+            out.println(formatJobLine(job, markers.get(i), isRunning));
             if (!isRunning) finishedJobs.add(job);
         }
 
         BACKGROUND_JOBS.removeAll(finishedJobs);
+    }
+
+    /**
+     * Automatic reaping done before every prompt. Unlike handleJobs, this only
+     * prints a line for jobs that have just finished (newly detected as exited);
+     * still-running jobs are left untouched and not printed. Reaped jobs are
+     * removed from the table immediately after being shown once.
+     */
+    private static void reapFinishedJobs(PrintStream out) {
+        if (BACKGROUND_JOBS.isEmpty()) return;
+
+        List<Job> finishedJobs = new ArrayList<>();
+        List<String> markers = computeMarkers(BACKGROUND_JOBS);
+
+        for (int i = 0; i < BACKGROUND_JOBS.size(); i++) {
+            Job job = BACKGROUND_JOBS.get(i);
+            if (!job.process.isAlive()) {
+                out.println(formatJobLine(job, markers.get(i), false));
+                finishedJobs.add(job);
+            }
+        }
+
+        BACKGROUND_JOBS.removeAll(finishedJobs);
+    }
+
+    /**
+     * Computes the '+'/'-'/' ' marker for each job in the given list, based on
+     * position: the last entry is '+' (current), the second-to-last is '-'
+     * (previous), all others get a single space.
+     */
+    private static List<String> computeMarkers(List<Job> jobs) {
+        List<String> markers = new ArrayList<>();
+        int currentIndex = jobs.size() - 1;
+        int previousIndex = jobs.size() - 2;
+        for (int i = 0; i < jobs.size(); i++) {
+            if (i == currentIndex) markers.add("+");
+            else if (i == previousIndex) markers.add("-");
+            else markers.add(" ");
+        }
+        return markers;
+    }
+
+    /** Formats a single jobs-listing line for the given job, marker, and running state. */
+    private static String formatJobLine(Job job, String marker, boolean isRunning) {
+        String status = isRunning ? "Running" : "Done";
+        String paddedStatus = String.format("%-24s", status);
+
+        // "Done" entries omit the trailing " &" that "Running" entries include.
+        String displayCommand = isRunning
+            ? job.commandLine
+            : job.commandLine.endsWith(" &")
+                ? job.commandLine.substring(0, job.commandLine.length() - 2)
+                : job.commandLine;
+
+        return "[" + job.jobNumber + "]" + marker + "  " + paddedStatus + displayCommand;
     }
 
     private static void handleType(List<String> args, PrintStream out) {
