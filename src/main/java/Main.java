@@ -41,6 +41,7 @@ public class Main {
         String stdoutFile = null;
         String stderrFile = null;
         boolean appendStdout = false;
+        boolean appendStderr = false;
 
         // Parse tokens for redirection configurations
         for (int i = 0; i < rawTokens.size(); i++) {
@@ -59,6 +60,12 @@ public class Main {
             } else if (token.equals("2>")) {
                 if (i + 1 < rawTokens.size()) {
                     stderrFile = rawTokens.get(++i);
+                    appendStderr = false;
+                }
+            } else if (token.equals("2>>")) {
+                if (i + 1 < rawTokens.size()) {
+                    stderrFile = rawTokens.get(++i);
+                    appendStderr = true;
                 }
             } else {
                 commandArgs.add(token);
@@ -87,7 +94,7 @@ public class Main {
             if (stderrFile != null) {
                 File errFile = resolveFile(stderrFile);
                 if (errFile.getParentFile() != null) errFile.getParentFile().mkdirs();
-                errRedirectFile = new FileOutputStream(errFile, false); 
+                errRedirectFile = new FileOutputStream(errFile, appendStderr);
                 errStream = new PrintStream(errRedirectFile);
             }
 
@@ -141,7 +148,8 @@ public class Main {
 
                     if (stderrFile != null) {
                         File errFile = resolveFile(stderrFile);
-                        pb.redirectError(ProcessBuilder.Redirect.to(errFile));
+                        if (appendStderr) pb.redirectError(ProcessBuilder.Redirect.appendTo(errFile));
+                        else pb.redirectError(ProcessBuilder.Redirect.to(errFile));
                     } else {
                         pb.redirectError(ProcessBuilder.Redirect.INHERIT);
                     }
